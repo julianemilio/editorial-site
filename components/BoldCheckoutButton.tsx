@@ -14,6 +14,7 @@ interface BoldCheckoutButtonProps {
     ok: boolean;
     invoiceId?: string;
     integrity?: string;
+    amount?: number;
   }>;
   integritySignature?: string;
 }
@@ -47,6 +48,8 @@ export default function BoldCheckoutButton({
 
       const reference = result.invoiceId;
       const integrity = result.integrity;
+      // El servidor calcula el total definitivo (precios desde la base de datos).
+      const finalAmount = result.amount ?? amount;
 
       console.log("🚀 Iniciando Bold Checkout con referencia:", reference);
 
@@ -55,7 +58,7 @@ export default function BoldCheckoutButton({
       const bold = new BoldCheckout({
         orderId: reference,
         currency: "COP",
-        amount: Math.round(amount).toString(),
+        amount: Math.round(finalAmount).toString(),
         apiKey: CONFIG.bold.publicKey,
         integritySignature: integrity,
         description: description || title,

@@ -1,4 +1,32 @@
+## Catálogo de libros y productos
+
+Los libros y demás productos se guardan en la tabla `products` de Supabase.
+
+1. Ejecuta [`supabase/migrations/20261012000000_products.sql`](supabase/migrations/20261012000000_products.sql) en el SQL Editor de Supabase (crea la tabla y carga *El cielo de los peces*).
+2. Para agregar o editar productos usa el Table Editor de Supabase:
+   - `category`: `libro` o `producto` (en `/libros` se muestran en secciones separadas).
+   - `slug`: URL del detalle (`/productos/<slug>`).
+   - `price` / `sale_price`: en pesos, sin decimales. `sale_price` es opcional.
+   - `cover_image` y `gallery`: rutas en `/public` (`/portadas/...`) o URLs públicas de Supabase Storage.
+   - `active = false` oculta el producto y ya no se puede comprar; `featured = true` lo muestra en el inicio.
+3. Los cambios aparecen en el sitio en máximo 1 minuto.
+
+Los precios de cada pedido se calculan en el servidor a partir de esta tabla, no del carrito del navegador.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+
+## Base de datos local
+
+`docker-compose.yml` levanta Postgres + PostgREST (detrás de nginx en `http://localhost:15433/rest/v1`, la misma ruta que usa Supabase), así que `supabase-js` funciona sin cambios.
+
+```bash
+docker compose up -d
+```
+
+Al crear la base se aplican `docker/db/*.sql` (roles de Supabase y tabla `orders`) y luego `supabase/migrations`. Para que `npm run dev` la use, crea `.env.development.local` con `NEXT_PUBLIC_SUPABASE_URL=http://localhost:15433` y las llaves locales (JWT con `role` `anon` / `service_role` firmados con el `PGRST_JWT_SECRET` del compose). `npm run build` sigue usando `.env.local`.
+
+- Consola SQL: `docker compose exec db psql -U postgres` (o cualquier cliente en `localhost:15432`, usuario y clave `postgres`).
+- Empezar de cero (borra los datos locales y vuelve a aplicar las migraciones): `docker compose down -v && docker compose up -d`.
 
 ## Getting Started
 

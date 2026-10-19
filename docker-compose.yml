@@ -1,0 +1,44 @@
+# Base de datos local para desarrollo: Postgres + PostgREST detrás de nginx,
+# expuesto en http://localhost:15433/rest/v1 igual que Supabase.
+# Uso: docker compose up -d   (ver README, "Base de datos local")
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "15432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/db/00-roles.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
+      - ./docker/db/10-orders.sql:/docker-entrypoint-initdb.d/10-orders.sql:ro
+      - ./docker/db/20-migrations.sh:/docker-entrypoint-initdb.d/20-migrations.sh:ro
+      - ./supabase/migrations:/migrations:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  rest:
+    image: postgrest/postgrest:v12.2.3
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:postgres@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      # Solo para desarrollo local; las llaves de .env.development.local están firmadas con este secreto.
+      PGRST_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+
+  api:
+    image: nginx:1.27-alpine
+    depends_on:
+      - rest
+    ports:
+      - "15433:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  db-data:

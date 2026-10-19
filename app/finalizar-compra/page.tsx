@@ -5,6 +5,7 @@ import { useState, useEffect, ChangeEvent, FormEvent } from "react";
 import CheckoutForm from "@/components/CheckoutForm";
 import OrderSummary from "@/components/OrderSummary";
 import { BillingFormData } from "@/types/order";
+import { shippingCost as getShippingCost } from "@/lib/shipping";
 
 export default function CheckoutPage() {
   const { cartItems, totalAmount } = useCart();
@@ -28,8 +29,7 @@ export default function CheckoutPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isFormValid, setIsFormValid] = useState<boolean>(false);
 
-  const shippingCost =
-    formData.city.toLowerCase() === "cali" ? 8000 : formData.city ? 16000 : 0;
+  const shippingCost = getShippingCost(formData.city);
 
   const validateForm = (): Record<string, string> => {
     const errors: Record<string, string> = {};

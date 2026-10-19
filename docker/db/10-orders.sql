@@ -1,0 +1,25 @@
+-- Tabla `orders` igual a la de producción (creada desde el panel de Supabase,
+-- por eso no está en supabase/migrations). Solo para la base local.
+create table if not exists public.orders (
+    id                          uuid primary key default gen_random_uuid(),
+    invoice_id                  text not null,
+    buyer_name                  text not null,
+    buyer_email                 text not null,
+    buyer_phone                 text not null,
+    country                     text,
+    department                  text,
+    city                        text,
+    address                     text,
+    apartment                   text,
+    postal_code                 text,
+    notes                       text,
+    items                       jsonb not null,
+    subtotal                    numeric not null,
+    shipping                    numeric not null,
+    total                       numeric not null,
+    subscribe                   boolean default false,
+    status                      text default 'pending',
+    created_at                  timestamptz default now(),
+    gateway                     text,
+    confirmation_email_sent_at  timestamptz
+);

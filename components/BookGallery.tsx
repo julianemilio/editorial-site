@@ -1,11 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-
-export type GalleryImage = {
-  src: string;
-  title?: string;
-};
+import { GalleryImage } from "@/types/product";
 
 type BookGalleryProps = {
   images: GalleryImage[];

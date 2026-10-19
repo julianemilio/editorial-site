@@ -24,13 +24,18 @@ export interface BillingFormData {
     subscribe: boolean;
 }
 
-export interface OrderPayload extends BillingFormData {
-    invoiceId: string;
+/** Lo que envía el checkout. Precios y totales se calculan en el servidor. */
+export interface CreateOrderRequest extends BillingFormData {
     buyerName: string;
     buyerEmail: string;
     buyerPhone: string;
-    items: CartItem[];
-    subtotal: number;
-    shipping: number;
-    total: number;
+    items: Pick<CartItem, "id" | "quantity">[];
+}
+
+export interface CreateOrderResponse {
+    ok: boolean;
+    error?: string;
+    invoiceId?: string;
+    total?: number;
+    integrity?: string;
 }

@@ -13,18 +13,21 @@ interface CartContextType {
   totalItems: number; // 👈 nuevo
 }
 
+// v2: los ids del carrito ahora son los uuid de la tabla `products`.
+const CART_STORAGE_KEY = "cart:v2";
+
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("cart");
+    const stored = localStorage.getItem(CART_STORAGE_KEY);
     if (stored) setCartItems(JSON.parse(stored));
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("cart", JSON.stringify(cartItems));
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
   }, [cartItems]);
 
   const totalAmount = cartItems.reduce(

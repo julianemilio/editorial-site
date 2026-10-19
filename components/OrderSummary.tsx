@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CartItem, OrderPayload, BillingFormData } from "@/types/order";
+import { CartItem, BillingFormData, CreateOrderRequest, CreateOrderResponse } from "@/types/order";
 import { formatCOP } from "@/lib/format";
 import BoldCheckoutButton from "@/components/BoldCheckoutButton";
 
@@ -33,63 +33,35 @@ export default function OrderSummary({
     ok: boolean;
     invoiceId?: string;
     integrity?: string;
+    amount?: number;
   }> => {
     try {
       setLoading(true);
 
-      // ✅ Generar invoiceId único para esta transacción
-      const newInvoiceId = `INV-${Date.now()}`;
-
-      const payload: OrderPayload = {
+      const payload: CreateOrderRequest = {
         ...billingData,
-        invoiceId: newInvoiceId,
         buyerName,
         buyerEmail,
         buyerPhone,
-        items,
-        subtotal: total,
-        shipping,
-        total: totalWithShipping,
+        items: items.map(({ id, quantity }) => ({ id, quantity })),
       };
 
-      // 🧾 Guardar pedido en Supabase
+      // 🧾 Guardar pedido: el servidor recalcula precios y firma el total para Bold
       const response = await fetch("/api/orders/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      const data: CreateOrderResponse = await response.json();
 
-      if (!response.ok) throw new Error("Error al guardar el pedido");
-
-      console.log("🧾 Pedido guardado con:", newInvoiceId);
-
-      let integrityValue: string | undefined;
-
-      // 🔐 Generar firma de integridad para Bold
-      if (totalWithShipping > 0) {
-        const res = await fetch("/api/bold/sign", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderId: newInvoiceId,
-            amount: Math.round(totalWithShipping),
-            currency: "COP",
-          }),
-        });
-
-        const data = await res.json();
-
-        if (data?.ok && data?.integrity) {
-          integrityValue = data.integrity;
-        } else {
-          console.error("❌ Error generando firma Bold:", data);
-          alert("No se pudo generar la firma para Bold Checkout");
-          return { ok: false };
-        }
+      if (!response.ok || !data.ok || !data.invoiceId || !data.integrity) {
+        console.error("❌ Error creando el pedido:", data);
+        alert(data.error ?? "No se pudo preparar el pago.");
+        return { ok: false };
       }
 
-      console.log("✅ Firma Bold generada:", integrityValue);
-      return { ok: true, invoiceId: newInvoiceId, integrity: integrityValue };
+      console.log("🧾 Pedido guardado con:", data.invoiceId);
+      return { ok: true, invoiceId: data.invoiceId, integrity: data.integrity, amount: data.total };
     } catch (err) {
       console.error("❌ Error en beforePayment:", err);
       alert("No se pudo preparar el pago.");
@@ -132,7 +104,7 @@ export default function OrderSummary({
           <BoldCheckoutButton
             invoiceId="temp"
             title="Compra Coneja Editorial"
-            description="Pago de libros Coneja Editorial"
+            description="Pago de pedido Coneja Editorial"
             amount={totalWithShipping}
             buyerName={buyerName}
             buyerEmail={buyerEmail}
