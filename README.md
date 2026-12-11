@@ -1,32 +1,55 @@
 ## Catálogo de libros y productos
 
-Los libros y demás productos se guardan en la tabla `products` de Supabase.
+Los libros y demás productos se guardan en la tabla `products` de Supabase y se administran desde el panel `/admin`. Los cambios aparecen en el sitio en máximo 1 minuto.
 
-1. Ejecuta [`supabase/migrations/20261012000000_products.sql`](supabase/migrations/20261012000000_products.sql) en el SQL Editor de Supabase (crea la tabla y carga *El cielo de los peces*).
-2. Para agregar o editar productos usa el Table Editor de Supabase:
-   - `category`: `libro` o `producto` (en `/libros` se muestran en secciones separadas).
-   - `slug`: URL del detalle (`/productos/<slug>`).
-   - `price` / `sale_price`: en pesos, sin decimales. `sale_price` es opcional.
-   - `cover_image` y `gallery`: rutas en `/public` (`/portadas/...`) o URLs públicas de Supabase Storage.
-   - `active = false` oculta el producto y ya no se puede comprar; `featured = true` lo muestra en el inicio.
-3. Los cambios aparecen en el sitio en máximo 1 minuto.
+Los precios de cada pedido se calculan en el servidor a partir de esta tabla (incluida la promoción vigente), no del carrito del navegador.
 
-Los precios de cada pedido se calculan en el servidor a partir de esta tabla, no del carrito del navegador.
+## Panel de administración (`/admin`)
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+- **Pedidos:** pestañas *Por enviar* (pago aprobado), *Enviados*, *Pago pendiente*, *Rechazados* y *Todos*. En el detalle se ven productos, datos del cliente, dirección y notas. Al registrar la transportadora y el número de guía el pedido pasa a `SHIPPED` y, si se marca la casilla, se envía al cliente un correo con la guía (se puede reenviar).
+- **Productos:** crear, editar, ocultar/publicar y borrar. Precio de oferta con fechas opcionales de inicio y fin (hora de Colombia). Imágenes en Supabase Storage (bucket `product-images`, JPG/PNG/WebP hasta 5 MB); la primera es la portada.
+
+### Dar acceso a una persona
+
+1. En Supabase → **Authentication → Users → Add user**, crea el usuario con correo y contraseña (marca *Auto Confirm User*).
+2. Autoriza ese correo en el panel (SQL Editor):
+   ```sql
+   insert into public.admin_users (email) values ('correo@ejemplo.com');
+   ```
+
+Para quitar el acceso, borra la fila de `admin_users`. Recomendado: desactivar el registro público en **Authentication → Sign In / Providers → Allow new users to sign up**.
 
 ## Base de datos local
 
-`docker-compose.yml` levanta Postgres + PostgREST (detrás de nginx en `http://localhost:15433/rest/v1`, la misma ruta que usa Supabase), así que `supabase-js` funciona sin cambios.
+`docker-compose.yml` levanta un Supabase local en `http://localhost:15433` con las mismas rutas que el real, así que `supabase-js` funciona sin cambios:
+
+| Servicio | Para qué |
+|---|---|
+| Postgres (`localhost:15432`, usuario y clave `postgres`) | Base de datos |
+| PostgREST (`/rest/v1`) | API de tablas |
+| Auth (`/auth/v1`) | Login del panel |
+| Storage (`/storage/v1`) | Imágenes de productos |
+| Mailpit (bandeja en http://localhost:8025) | Atrapa los correos que envía el sitio |
 
 ```bash
 docker compose up -d
 ```
 
-Al crear la base se aplican `docker/db/*.sql` (roles de Supabase y tabla `orders`) y luego `supabase/migrations`. Para que `npm run dev` la use, crea `.env.development.local` con `NEXT_PUBLIC_SUPABASE_URL=http://localhost:15433` y las llaves locales (JWT con `role` `anon` / `service_role` firmados con el `PGRST_JWT_SECRET` del compose). `npm run build` sigue usando `.env.local`.
+Al crear la base se aplican `docker/db/*.sql` (roles y esquemas de Supabase, tabla `orders`) y luego `supabase/migrations`; `storage-setup` crea el bucket de imágenes.
 
-- Consola SQL: `docker compose exec db psql -U postgres` (o cualquier cliente en `localhost:15432`, usuario y clave `postgres`).
+Para que `npm run dev` la use, crea `.env.development.local` con `NEXT_PUBLIC_SUPABASE_URL=http://localhost:15433`, las llaves locales (JWT con `role` `anon` / `service_role` firmados con el `PGRST_JWT_SECRET` del compose) y el SMTP de Mailpit (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_USER`/`SMTP_PASSWORD` con cualquier valor). `npm run build` sigue usando `.env.local`.
+
+Crear un administrador local:
+
+```bash
+curl -X POST http://localhost:15433/auth/v1/admin/users -H "apikey: <service_role>" -H "Authorization: Bearer <service_role>" -H "Content-Type: application/json" -d '{"email":"admin@coneja.test","password":"<clave>","email_confirm":true}'
+docker compose exec db psql -U postgres -c "insert into admin_users (email) values ('admin@coneja.test')"
+```
+
+- Consola SQL: `docker compose exec db psql -U postgres`.
 - Empezar de cero (borra los datos locales y vuelve a aplicar las migraciones): `docker compose down -v && docker compose up -d`.
+
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
 

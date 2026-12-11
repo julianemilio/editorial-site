@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabaseServer";
 import { GalleryImage, Product, ProductCategory } from "@/types/product";
 
 const COLUMNS =
-    "id, slug, category, title, author, description, price, sale_price, price_label, cover_image, gallery, featured";
+    "id, slug, category, title, author, description, price, sale_price, sale_starts_at, sale_ends_at, price_label, cover_image, gallery, featured";
 
 interface ProductRow {
     id: string;
@@ -15,10 +15,23 @@ interface ProductRow {
     description: string;
     price: number;
     sale_price: number | null;
+    sale_starts_at: string | null;
+    sale_ends_at: string | null;
     price_label: string | null;
     cover_image: string;
     gallery: GalleryImage[] | null;
     featured: boolean;
+}
+
+/** El precio de oferta solo cuenta dentro de las fechas de la promoción (si las tiene). */
+export function isSaleActive(
+    row: Pick<ProductRow, "sale_price" | "sale_starts_at" | "sale_ends_at">,
+    now = new Date()
+) {
+    if (row.sale_price === null) return false;
+    if (row.sale_starts_at && new Date(row.sale_starts_at) > now) return false;
+    if (row.sale_ends_at && new Date(row.sale_ends_at) <= now) return false;
+    return true;
 }
 
 const toProduct = (row: ProductRow): Product => ({
@@ -29,7 +42,7 @@ const toProduct = (row: ProductRow): Product => ({
     author: row.author,
     description: row.description,
     price: row.price,
-    salePrice: row.sale_price,
+    salePrice: isSaleActive(row) ? row.sale_price : null,
     priceLabel: row.price_label,
     coverImage: row.cover_image,
     gallery: row.gallery ?? [],

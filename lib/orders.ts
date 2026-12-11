@@ -6,12 +6,17 @@ import { buildOrderConfirmationEmail } from "@/lib/emails/orderConfirmation";
 
 export type OrderStatus = "APPROVED" | "REJECTED" | "PENDING";
 
-/** Actualiza el estado de la orden. Devuelve false si Supabase falla. */
+/**
+ * Actualiza el estado de pago de la orden. Devuelve false si Supabase falla.
+ * Una orden ya enviada (SHIPPED, la marca el admin) no se modifica: Bold puede
+ * reenviar el webhook o el cliente recargar /pago/respuesta después del envío.
+ */
 export async function updateOrderStatus(invoiceId: string, status: OrderStatus, gateway: string) {
     const { error } = await supabaseServer
         .from("orders")
         .update({ status, gateway })
-        .eq("invoice_id", invoiceId);
+        .eq("invoice_id", invoiceId)
+        .neq("status", "SHIPPED");
 
     if (error) {
         console.error("❌ Supabase update error:", error);

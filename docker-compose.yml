@@ -1,5 +1,5 @@
-# Base de datos local para desarrollo: Postgres + PostgREST detrás de nginx,
-# expuesto en http://localhost:15433/rest/v1 igual que Supabase.
+# Supabase local para desarrollo: Postgres + PostgREST (/rest/v1), Auth (/auth/v1)
+# y Storage (/storage/v1) detrás de nginx en http://localhost:15433, igual que Supabase.
 # Uso: docker compose up -d   (ver README, "Base de datos local")
 services:
   db:
@@ -11,6 +11,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./docker/db/00-roles.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
+      - ./docker/db/05-supabase-services.sql:/docker-entrypoint-initdb.d/05-supabase-services.sql:ro
       - ./docker/db/10-orders.sql:/docker-entrypoint-initdb.d/10-orders.sql:ro
       - ./docker/db/20-migrations.sh:/docker-entrypoint-initdb.d/20-migrations.sh:ro
       - ./supabase/migrations:/migrations:ro
@@ -31,10 +32,86 @@ services:
       # Solo para desarrollo local; las llaves de .env.development.local están firmadas con este secreto.
       PGRST_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
 
+  auth:
+    image: supabase/gotrue:v2.177.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://localhost:15433/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      # Sin servidor de correo local: las cuentas quedan confirmadas al crearlas.
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+
+  storage:
+    image: supabase/storage-api:v1.25.7
+    depends_on:
+      db:
+        condition: service_healthy
+      rest:
+        condition: service_started
+    environment:
+      ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsb2NhbC1kZXYiLCJyb2xlIjoiYW5vbiIsImV4cCI6MjAwMDAwMDAwMH0.N04oQNrBOr43fW8A_3FV5QzeWov0kHe-QthMIxAbFyk
+      SERVICE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsb2NhbC1kZXYiLCJyb2xlIjoic2VydmljZV9yb2xlIiwiZXhwIjoyMDAwMDAwMDAwfQ.GYJiUDFbORTPQyuIhbFnD_RcnDJzG4uaZOe_YJe0818
+      POSTGREST_URL: http://rest:3000
+      PGRST_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+      DATABASE_URL: postgres://supabase_storage_admin:postgres@db:5432/postgres
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: local
+      REGION: local
+      GLOBAL_S3_BUCKET: local
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes:
+      - storage-data:/var/lib/storage
+
+  # Crea el bucket de imágenes de productos cuando Storage está listo (en Supabase lo crea la migración).
+  storage-setup:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      - storage
+    restart: "no"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        for i in $$(seq 1 30); do
+          code=$$(curl -s -o /dev/null -w '%{http_code}' -X POST http://storage:5000/bucket \
+            -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsb2NhbC1kZXYiLCJyb2xlIjoic2VydmljZV9yb2xlIiwiZXhwIjoyMDAwMDAwMDAwfQ.GYJiUDFbORTPQyuIhbFnD_RcnDJzG4uaZOe_YJe0818' \
+            -H 'Content-Type: application/json' \
+            -d '{"id":"product-images","name":"product-images","public":true,"file_size_limit":5242880,"allowed_mime_types":["image/jpeg","image/png","image/webp"]}')
+          case "$$code" in 200|400|409) echo "bucket product-images listo ($$code)"; exit 0;; esac
+          sleep 2
+        done
+        exit 1
+
+  # Atrapa los correos que envía el sitio en desarrollo: bandeja en http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
   api:
     image: nginx:1.27-alpine
     depends_on:
       - rest
+      - auth
+      - storage
     ports:
       - "15433:80"
     volumes:
@@ -42,3 +119,4 @@ services:
 
 volumes:
   db-data:
+  storage-data:
