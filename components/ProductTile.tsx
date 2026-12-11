@@ -18,7 +18,9 @@ export default function ProductTile({ producto }: { producto: Product }) {
       <h3 className="mt-3 font-semibold text-lg leading-tight">{producto.title}</h3>
       {producto.author && <p className="text-sm text-gray-600">{producto.author}</p>}
       <p className="mt-1 text-sm">
-        {producto.salePrice !== null ? (
+        {producto.freeDownload ? (
+          <span className="font-bold">Gratis · PDF</span>
+        ) : producto.salePrice !== null ? (
           <>
             <span className="line-through text-gray-400 mr-2">${formatCOP(producto.price)}</span>
             <span className="font-bold">${formatCOP(producto.salePrice)} COP</span>

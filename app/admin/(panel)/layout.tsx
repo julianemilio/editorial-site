@@ -17,6 +17,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           <nav className="flex gap-4 text-sm font-medium">
             <Link href="/admin/pedidos" className="hover:underline">Pedidos</Link>
             <Link href="/admin/productos" className="hover:underline">Productos</Link>
+            <Link href="/admin/descargas" className="hover:underline">Descargas</Link>
             <Link href="/" target="_blank" className="hover:underline text-gray-500">Ver tienda ↗</Link>
           </nav>
           <form action={logout} className="ml-auto flex items-center gap-3 text-sm">

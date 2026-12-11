@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminProduct, productImages } from "@/lib/admin/products";
 import { requireAdmin } from "@/lib/admin/session";
+import { DIGITAL_FILES_BUCKET } from "@/lib/downloads";
+import { supabaseServer } from "@/lib/supabaseServer";
 import ProductForm from "../ProductForm";
 import DeleteProductButton from "./DeleteProductButton";
 
@@ -12,6 +14,11 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const product = UUID_RE.test(id) ? await getAdminProduct(id) : null;
   if (!product) notFound();
+
+  // Enlace temporal (10 min) para revisar el PDF desde el panel.
+  const pdfPreviewUrl = product.download_file
+    ? (await supabaseServer.storage.from(DIGITAL_FILES_BUCKET).createSignedUrl(product.download_file, 600)).data?.signedUrl ?? null
+    : null;
 
   return (
     <div>
@@ -25,7 +32,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         )}
       </div>
 
-      <ProductForm product={product} initialImages={productImages(product)} />
+      <ProductForm product={product} initialImages={productImages(product)} pdfPreviewUrl={pdfPreviewUrl} />
 
       <section className="mt-10 border border-red-200 rounded-lg p-5 bg-white">
         <h2 className="font-semibold text-red-700 mb-1">Borrar producto</h2>

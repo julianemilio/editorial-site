@@ -20,6 +20,8 @@ export interface Product {
     coverImage: string;
     gallery: GalleryImage[];
     featured: boolean;
+    /** Libro digital en PDF que se descarga gratis dejando el correo. */
+    freeDownload: boolean;
 }
 
 /** Precio que realmente se cobra. */

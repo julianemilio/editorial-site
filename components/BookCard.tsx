@@ -2,6 +2,7 @@
 import { useCart } from "@/context/CartContext";
 import { formatCOP } from "@/lib/format";
 import { Product, effectivePrice } from "@/types/product";
+import DownloadForm from "./DownloadForm";
 
 export default function BookCard({ producto }: { producto: Product }) {
   const { addToCart } = useCart();
@@ -36,26 +37,37 @@ export default function BookCard({ producto }: { producto: Product }) {
           {producto.description}
         </p>
 
-        <p className="font-semibold mb-1">{producto.priceLabel ?? "Precio:"}</p>
-        <p className="text-lg mb-4">
-          {producto.salePrice !== null ? (
-            <>
-              <span className="line-through text-gray-400 mr-2">
-                ${formatCOP(producto.price)}
-              </span>
-              <span className="font-bold">${formatCOP(producto.salePrice)} COP</span>
-            </>
-          ) : (
-            <span className="font-bold">${formatCOP(producto.price)} COP</span>
-          )}
-        </p>
+        {producto.freeDownload ? (
+          <>
+            <p className="text-lg mb-4">
+              <span className="font-bold">Gratis</span> · libro digital en PDF
+            </p>
+            <DownloadForm slug={producto.slug} />
+          </>
+        ) : (
+          <>
+            <p className="font-semibold mb-1">{producto.priceLabel ?? "Precio:"}</p>
+            <p className="text-lg mb-4">
+              {producto.salePrice !== null ? (
+                <>
+                  <span className="line-through text-gray-400 mr-2">
+                    ${formatCOP(producto.price)}
+                  </span>
+                  <span className="font-bold">${formatCOP(producto.salePrice)} COP</span>
+                </>
+              ) : (
+                <span className="font-bold">${formatCOP(producto.price)} COP</span>
+              )}
+            </p>
 
-        <button
-          onClick={handleAdd}
-          className="bg-[#171717] text-white px-5 py-2 rounded-full font-medium hover:bg-[#0B0B0C] transition"
-        >
-          Agregar al carrito
-        </button>
+            <button
+              onClick={handleAdd}
+              className="bg-[#171717] text-white px-5 py-2 rounded-full font-medium hover:bg-[#0B0B0C] transition"
+            >
+              Agregar al carrito
+            </button>
+          </>
+        )}
       </div>
     </article>
   );

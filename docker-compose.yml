@@ -86,15 +86,19 @@ services:
       - sh
       - -c
       - |
-        for i in $$(seq 1 30); do
-          code=$$(curl -s -o /dev/null -w '%{http_code}' -X POST http://storage:5000/bucket \
-            -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsb2NhbC1kZXYiLCJyb2xlIjoic2VydmljZV9yb2xlIiwiZXhwIjoyMDAwMDAwMDAwfQ.GYJiUDFbORTPQyuIhbFnD_RcnDJzG4uaZOe_YJe0818' \
-            -H 'Content-Type: application/json' \
-            -d '{"id":"product-images","name":"product-images","public":true,"file_size_limit":5242880,"allowed_mime_types":["image/jpeg","image/png","image/webp"]}')
-          case "$$code" in 200|400|409) echo "bucket product-images listo ($$code)"; exit 0;; esac
-          sleep 2
-        done
-        exit 1
+        create_bucket() {
+          for i in $$(seq 1 30); do
+            code=$$(curl -s -o /dev/null -w '%{http_code}' -X POST http://storage:5000/bucket \
+              -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsb2NhbC1kZXYiLCJyb2xlIjoic2VydmljZV9yb2xlIiwiZXhwIjoyMDAwMDAwMDAwfQ.GYJiUDFbORTPQyuIhbFnD_RcnDJzG4uaZOe_YJe0818' \
+              -H 'Content-Type: application/json' \
+              -d "$$2")
+            case "$$code" in 200|400|409) echo "bucket $$1 listo ($$code)"; return 0;; esac
+            sleep 2
+          done
+          return 1
+        }
+        create_bucket product-images '{"id":"product-images","name":"product-images","public":true,"file_size_limit":5242880,"allowed_mime_types":["image/jpeg","image/png","image/webp"]}' &&
+        create_bucket digital-files '{"id":"digital-files","name":"digital-files","public":false,"file_size_limit":52428800,"allowed_mime_types":["application/pdf"]}'
 
   # Atrapa los correos que envía el sitio en desarrollo: bandeja en http://localhost:8025
   mail:

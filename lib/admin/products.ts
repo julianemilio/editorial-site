@@ -22,6 +22,8 @@ export interface AdminProduct {
     active: boolean;
     featured: boolean;
     sort_order: number;
+    /** Ruta del PDF en el bucket privado; si existe, el producto es de descarga gratuita. */
+    download_file: string | null;
     updated_at: string;
 }
 

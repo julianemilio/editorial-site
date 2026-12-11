@@ -36,6 +36,7 @@ export default async function AdminProductsPage() {
                   <div className="flex flex-wrap gap-2 mt-1">
                     {!p.active && <Tag className="bg-gray-200 text-gray-700">Oculto</Tag>}
                     {p.featured && <Tag className="bg-blue-100 text-blue-800">Destacado</Tag>}
+                    {p.download_file && <Tag className="bg-purple-100 text-purple-800">PDF gratuito</Tag>}
                     {p.sale_price !== null && (
                       <Tag className={saleActive ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}>
                         {saleActive
@@ -48,7 +49,9 @@ export default async function AdminProductsPage() {
                   </div>
                 </div>
                 <div className="text-right text-sm">
-                  {saleActive ? (
+                  {p.download_file ? (
+                    <span className="font-semibold">Gratis</span>
+                  ) : saleActive ? (
                     <>
                       <span className="line-through text-gray-400 mr-2">$ {formatCOP(p.price)}</span>
                       <span className="font-semibold">$ {formatCOP(p.sale_price!)}</span>

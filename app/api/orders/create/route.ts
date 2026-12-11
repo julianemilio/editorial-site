@@ -48,6 +48,9 @@ export async function POST(request: Request) {
             if (!product) {
                 return fail("Uno de los productos ya no está disponible", 409);
             }
+            if (product.freeDownload) {
+                return fail(`"${product.title}" es de descarga gratuita y no se compra en el carrito`, 409);
+            }
             items.push({
                 id,
                 title: product.title,

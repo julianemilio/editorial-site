@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/session";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/admin/products";
+import { DIGITAL_FILES_BUCKET, isDownloadFilePath } from "@/lib/downloads";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { GalleryImage } from "@/types/product";
 
@@ -15,6 +16,7 @@ export interface ProductFormState {
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
 
@@ -65,8 +67,10 @@ export async function saveProduct(
     const title = text(formData, "title");
     const slug = text(formData, "slug").toLowerCase();
     const category = text(formData, "category");
-    const price = money(text(formData, "price"));
-    const salePrice = money(text(formData, "salePrice"));
+    // Con PDF el producto es de descarga gratuita: precio 0 y sin promoción.
+    const downloadFile = text(formData, "downloadFile") || null;
+    const price = downloadFile ? 0 : money(text(formData, "price"));
+    const salePrice = downloadFile ? null : money(text(formData, "salePrice"));
     const saleStartsAt = bogotaDate(text(formData, "saleStartsAt"));
     const saleEndsAt = bogotaDate(text(formData, "saleEndsAt"));
     const images = parseImages(text(formData, "images"));
@@ -76,6 +80,7 @@ export async function saveProduct(
     if (!title) return { error: "El título es obligatorio." };
     if (!SLUG_RE.test(slug)) return { error: "La dirección (slug) solo puede tener minúsculas, números y guiones." };
     if (category !== "libro" && category !== "producto") return { error: "Categoría inválida." };
+    if (downloadFile && !isDownloadFilePath(downloadFile)) return { error: "El PDF no es válido; vuelve a subirlo." };
     if (price === null || price === "invalid") return { error: "El precio debe ser un número en pesos." };
     if (salePrice === "invalid") return { error: "El precio de oferta debe ser un número en pesos." };
     if (salePrice !== null && salePrice >= price) return { error: "El precio de oferta debe ser menor que el precio normal." };
@@ -100,7 +105,13 @@ export async function saveProduct(
         active: formData.get("active") === "on",
         featured,
         sort_order: sortOrder,
+        download_file: downloadFile,
     };
+
+    // PDF anterior, para borrarlo del Storage si se reemplazó o se quitó.
+    const previousFile = productId
+        ? (await supabaseServer.from("products").select("download_file").eq("id", productId).single()).data?.download_file
+        : null;
 
     const { data, error } = productId
         ? await supabaseServer.from("products").update(row).eq("id", productId).select("id").single()
@@ -110,6 +121,10 @@ export async function saveProduct(
         if (error.code === "23505") return { error: `Ya existe un producto con la dirección "${slug}".` };
         console.error("❌ Error guardando producto:", error);
         return { error: "No se pudo guardar el producto." };
+    }
+
+    if (previousFile && previousFile !== downloadFile) {
+        await removeDigitalFile(previousFile);
     }
 
     // Solo un producto destacado en el inicio.
@@ -124,11 +139,17 @@ export async function saveProduct(
 export async function deleteProduct(productId: string) {
     await requireAdmin();
     // Los pedidos guardan copia de los productos comprados, así que borrar no los afecta.
-    const { error } = await supabaseServer.from("products").delete().eq("id", productId);
+    const { data: deleted, error } = await supabaseServer
+        .from("products")
+        .delete()
+        .eq("id", productId)
+        .select("download_file")
+        .maybeSingle();
     if (error) {
         console.error("❌ Error borrando producto:", error);
         throw new Error("No se pudo borrar el producto");
     }
+    if (deleted?.download_file) await removeDigitalFile(deleted.download_file);
     revalidateStore();
     redirect("/admin/productos");
 }
@@ -168,4 +189,27 @@ export async function createImageUpload(contentType: string, size: number) {
     }
 
     return { path: data.path, token: data.token, publicUrl: bucket.getPublicUrl(data.path).data.publicUrl };
+}
+
+/** Borra un PDF del Storage; si falla solo queda un archivo huérfano, así que no se interrumpe. */
+async function removeDigitalFile(path: string) {
+    const { error } = await supabaseServer.storage.from(DIGITAL_FILES_BUCKET).remove([path]);
+    if (error) console.error("⚠️ No se pudo borrar el PDF anterior:", error);
+}
+
+/** URL firmada para subir el PDF del libro digital al bucket privado. */
+export async function createPdfUpload(contentType: string, size: number) {
+    await requireAdmin();
+
+    if (contentType !== "application/pdf") return { error: "El archivo debe ser un PDF." };
+    if (size > MAX_PDF_BYTES) return { error: "El PDF pesa más de 50 MB." };
+
+    const { data, error } = await supabaseServer.storage
+        .from(DIGITAL_FILES_BUCKET)
+        .createSignedUploadUrl(`${randomUUID()}.pdf`);
+    if (error) {
+        console.error("❌ Error creando URL de subida del PDF:", error);
+        return { error: "No se pudo preparar la subida." };
+    }
+    return { path: data.path, token: data.token };
 }

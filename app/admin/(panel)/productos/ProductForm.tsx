@@ -4,6 +4,7 @@ import { ReactNode, useActionState, useState } from "react";
 import type { AdminProduct } from "@/lib/admin/products";
 import type { GalleryImage } from "@/types/product";
 import ImageManager from "./ImageManager";
+import PdfUpload from "./PdfUpload";
 import { ProductFormState, saveProduct } from "./actions";
 
 const INPUT = "w-full border rounded-md p-2";
@@ -24,9 +25,11 @@ const toBogotaInput = (iso: string | null) =>
 export default function ProductForm({
   product,
   initialImages = [],
+  pdfPreviewUrl = null,
 }: {
   product?: AdminProduct;
   initialImages?: GalleryImage[];
+  pdfPreviewUrl?: string | null;
 }) {
   const [state, action, pending] = useActionState<ProductFormState, FormData>(
     saveProduct.bind(null, product?.id ?? null),
@@ -35,6 +38,9 @@ export default function ProductForm({
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(!!product);
   const [uploading, setUploading] = useState(false);
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const [hasPdf, setHasPdf] = useState(!!product?.download_file);
+  const busy = uploading || pdfUploading;
 
   return (
     <form action={action} className="space-y-6">
@@ -76,6 +82,20 @@ export default function ProductForm({
         </div>
       </Section>
 
+      <Section title="Libro digital gratuito (PDF)">
+        <PdfUpload
+          initialPath={product?.download_file ?? null}
+          previewUrl={pdfPreviewUrl}
+          onChange={(path) => setHasPdf(path !== null)}
+          onUploadingChange={setPdfUploading}
+        />
+      </Section>
+
+      {hasPdf ? (
+        <Section title="Precio y promoción">
+          <p className="text-sm text-gray-600">Gratis: los libros digitales se descargan sin costo.</p>
+        </Section>
+      ) : (
       <Section title="Precio y promoción">
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Precio (COP) *">
@@ -95,6 +115,7 @@ export default function ProductForm({
           </Field>
         </div>
       </Section>
+      )}
 
       <Section title="Imágenes">
         <ImageManager initial={initialImages} onUploadingChange={setUploading} />
@@ -120,10 +141,10 @@ export default function ProductForm({
 
       <button
         type="submit"
-        disabled={pending || uploading}
+        disabled={pending || busy}
         className="bg-black text-white px-6 py-2.5 rounded-md font-semibold hover:bg-gray-900 disabled:opacity-50"
       >
-        {pending ? "Guardando..." : uploading ? "Esperando imágenes..." : "Guardar producto"}
+        {pending ? "Guardando..." : busy ? "Esperando archivos..." : "Guardar producto"}
       </button>
     </form>
   );

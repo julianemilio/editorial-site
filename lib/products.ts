@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabaseServer";
 import { GalleryImage, Product, ProductCategory } from "@/types/product";
 
 const COLUMNS =
-    "id, slug, category, title, author, description, price, sale_price, sale_starts_at, sale_ends_at, price_label, cover_image, gallery, featured";
+    "id, slug, category, title, author, description, price, sale_price, sale_starts_at, sale_ends_at, price_label, cover_image, gallery, featured, download_file";
 
 interface ProductRow {
     id: string;
@@ -21,6 +21,7 @@ interface ProductRow {
     cover_image: string;
     gallery: GalleryImage[] | null;
     featured: boolean;
+    download_file: string | null;
 }
 
 /** El precio de oferta solo cuenta dentro de las fechas de la promoción (si las tiene). */
@@ -47,6 +48,8 @@ const toProduct = (row: ProductRow): Product => ({
     coverImage: row.cover_image,
     gallery: row.gallery ?? [],
     featured: row.featured,
+    // La ruta del PDF nunca sale del servidor; solo se indica que es descargable.
+    freeDownload: row.download_file !== null,
 });
 
 const activeProducts = () =>
