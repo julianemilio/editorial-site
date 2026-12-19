@@ -5,7 +5,7 @@ import { useState, useEffect, ChangeEvent, FormEvent } from "react";
 import CheckoutForm from "@/components/CheckoutForm";
 import OrderSummary from "@/components/OrderSummary";
 import { BillingFormData } from "@/types/order";
-import { shippingCost as getShippingCost } from "@/lib/shipping";
+import { useShippingCost } from "@/context/ShippingContext";
 
 export default function CheckoutPage() {
   const { cartItems, totalAmount } = useCart();
@@ -29,7 +29,7 @@ export default function CheckoutPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isFormValid, setIsFormValid] = useState<boolean>(false);
 
-  const shippingCost = getShippingCost(formData.city);
+  const shippingCost = useShippingCost(totalAmount, formData.city);
 
   const validateForm = (): Record<string, string> => {
     const errors: Record<string, string> = {};

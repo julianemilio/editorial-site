@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import Image from "next/image";
 
-export default function Header() {
+/** `promo`: barra de envío gratis; va dentro del header fijo para verse también al bajar. */
+export default function Header({ promo }: { promo?: ReactNode }) {
   const { totalItems } = useCart();
   const [open, setOpen] = useState(false);
 
   return (
     <header className="w-full border-b border-gray-200 bg-white text-[#171717] sticky top-0 z-50">
+      {promo}
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:py-4">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2">

@@ -8,6 +8,7 @@ Los precios de cada pedido se calculan en el servidor a partir de esta tabla (in
 
 - **Pedidos:** pestañas *Por enviar* (pago aprobado), *Enviados*, *Pago pendiente*, *Rechazados* y *Todos*. En el detalle se ven productos, datos del cliente, dirección y notas. Al registrar la transportadora y el número de guía el pedido pasa a `SHIPPED` y, si se marca la casilla, se envía al cliente un correo con la guía (se puede reenviar).
 - **Productos:** crear, editar, ocultar/publicar y borrar. Precio de oferta con fechas opcionales de inicio y fin (hora de Colombia). Imágenes en Supabase Storage (bucket `product-images`, JPG/PNG/WebP hasta 5 MB); la primera es la portada.
+- **Envíos:** costo a Cali y al resto del país, y valor mínimo (subtotal de productos) para envío gratis. Si hay mínimo o alguna tarifa está en 0, la tienda muestra una barra superior que anuncia el envío gratis. Los valores se guardan en la tabla `shipping_settings`.
 
 ### Dar acceso a una persona
 

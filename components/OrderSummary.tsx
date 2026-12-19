@@ -8,7 +8,8 @@ import BoldCheckoutButton from "@/components/BoldCheckoutButton";
 interface OrderSummaryProps {
   items: CartItem[];
   total: number;
-  shipping: number;
+  /** null = por calcular (falta la ciudad). */
+  shipping: number | null;
   isFormValid: boolean;
   buyerName: string;
   buyerEmail: string;
@@ -26,7 +27,7 @@ export default function OrderSummary({
   buyerPhone,
   billingData,
 }: OrderSummaryProps) {
-  const totalWithShipping = total + shipping;
+  const totalWithShipping = total + (shipping ?? 0);
   const [loading, setLoading] = useState(false);
 
   const handleBeforePayment = async (): Promise<{
@@ -92,7 +93,7 @@ export default function OrderSummary({
       </div>
       <div className="flex justify-between text-sm">
         <span>Envío</span>
-        <span>{shipping ? `$ ${formatCOP(shipping)}` : "Por calcular"}</span>
+        <span>{shipping === null ? "Por calcular" : shipping === 0 ? "Gratis" : `$ ${formatCOP(shipping)}`}</span>
       </div>
       <div className="flex justify-between font-semibold border-t pt-2 mt-2">
         <span>Total</span>

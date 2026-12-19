@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { getProductsByIds } from "@/lib/products";
 import { shippingCost } from "@/lib/shipping";
+import { getShippingSettings } from "@/lib/shippingSettings";
 import { CartItem, CreateOrderRequest, CreateOrderResponse } from "@/types/order";
 import { effectivePrice } from "@/types/product";
 
@@ -61,7 +62,13 @@ export async function POST(request: Request) {
         }
 
         const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-        const shipping = shippingCost(data.city ?? "");
+        if (typeof data.city !== "string" || !data.city.trim()) {
+            return fail("Selecciona la ciudad de envío", 400);
+        }
+        const shipping = shippingCost(data.city, subtotal, await getShippingSettings());
+        if (shipping === null) {
+            return fail("No se pudo calcular el envío", 400);
+        }
         const total = subtotal + shipping;
         const invoiceId = `INV-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
 

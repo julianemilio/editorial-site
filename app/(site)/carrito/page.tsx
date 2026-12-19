@@ -3,9 +3,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/context/CartContext";
+import { useShippingCost } from "@/context/ShippingContext";
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, totalAmount } = useCart();
+  // Sin ciudad solo se sabe el costo cuando el envío es gratis.
+  const freeShipping = useShippingCost(totalAmount) === 0;
 
   return (
     <div className="w-full bg-white text-[#171717] min-h-screen">
@@ -106,7 +109,11 @@ export default function CartPage() {
                 </div>
                 <div className="flex justify-between w-full md:w-64 text-sm mb-2">
                   <span>Envío:</span>
-                  <span className="text-gray-600 italic"> Se calcula al agregar dirección</span>
+                  {freeShipping ? (
+                    <span className="font-semibold">Gratis</span>
+                  ) : (
+                    <span className="text-gray-600 italic"> Se calcula al agregar dirección</span>
+                  )}
                 </div>
                 <div className="flex justify-between w-full md:w-64 font-semibold border-t pt-2">
                   <span>Total:</span>

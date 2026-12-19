@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/session";
 import { PRODUCT_IMAGES_BUCKET } from "@/lib/admin/products";
 import { DIGITAL_FILES_BUCKET, isDownloadFilePath } from "@/lib/downloads";
+import { parseCOP } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { GalleryImage } from "@/types/product";
 
@@ -19,14 +20,6 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
-
-/** Entero en pesos; acepta "80.000" o "80000". Vacío = null. */
-function money(value: string): number | null | "invalid" {
-    if (!value) return null;
-    const digits = value.replace(/[.\s$]/g, "");
-    if (!/^\d+$/.test(digits)) return "invalid";
-    return Number(digits);
-}
 
 /** El input datetime-local llega sin zona horaria; se interpreta en hora de Colombia (UTC-5). */
 function bogotaDate(value: string): string | null {
@@ -69,8 +62,8 @@ export async function saveProduct(
     const category = text(formData, "category");
     // Con PDF el producto es de descarga gratuita: precio 0 y sin promoción.
     const downloadFile = text(formData, "downloadFile") || null;
-    const price = downloadFile ? 0 : money(text(formData, "price"));
-    const salePrice = downloadFile ? null : money(text(formData, "salePrice"));
+    const price = downloadFile ? 0 : parseCOP(text(formData, "price"));
+    const salePrice = downloadFile ? null : parseCOP(text(formData, "salePrice"));
     const saleStartsAt = bogotaDate(text(formData, "saleStartsAt"));
     const saleEndsAt = bogotaDate(text(formData, "saleEndsAt"));
     const images = parseImages(text(formData, "images"));
